@@ -1,9 +1,11 @@
 import { TextAttributes, type BoxRenderable, type MouseEvent } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { Fragment, useEffect, useMemo, useState } from "react"
+import { type ConfidenceScore, formatConfidenceScore } from "../confidence.js"
 import { formatRelativeDate } from "../date.js"
 import type { CheckItem, PullRequestComment, PullRequestItem, PullRequestLabel } from "../domain.js"
 import { colors, type ThemeId } from "./colors.js"
+import { confidenceColor } from "./confidenceDisplay.js"
 import { commentCountText, CommentSegmentsLine, type CommentSegment } from "./comments.js"
 import { diffStatText } from "./diff.js"
 import { DiffStats } from "./diffStats.js"
@@ -515,6 +517,17 @@ const ChecksSection = ({ checks, contentWidth }: { checks: readonly CheckItem[];
 	)
 }
 
+const ConfidenceSection = ({ confidence }: { confidence: ConfidenceScore }) => (
+	<TextLine>
+		<span fg={colors.count} attributes={TextAttributes.BOLD}>
+			Confidence{" "}
+		</span>
+		<span fg={confidenceColor(confidence)} attributes={TextAttributes.BOLD}>
+			{formatConfidenceScore(confidence)}
+		</span>
+	</TextLine>
+)
+
 interface DetailHeaderLayout {
 	readonly titleLines: number
 	readonly uniqueChecks: readonly CheckItem[]
@@ -522,6 +535,8 @@ interface DetailHeaderLayout {
 	readonly hasChecks: boolean
 	readonly checkRowsCount: number
 	readonly checksHeight: number
+	readonly hasConfidence: boolean
+	readonly confidenceHeight: number
 	readonly bottomDividerHeight: number
 	readonly headerDividerRow: number
 	readonly bottomDividerRow: number
@@ -535,10 +550,13 @@ const computeDetailHeaderLayout = (pullRequest: PullRequestItem, paneWidth: numb
 	const hasChecks = showChecks && (uniqueChecks.length > 0 || pullRequest.detailLoaded)
 	const checkRowsCount = uniqueChecks.length > 0 ? Math.ceil(uniqueChecks.length / 2) : 1
 	const checksHeight = hasChecks ? checkRowsCount + 1 : 0
-	const bottomDividerHeight = hasChecks ? 1 : 0
+	// One-line confidence banner, shown above Checks whenever a score is known.
+	const hasConfidence = showChecks && pullRequest.confidence !== null
+	const confidenceHeight = hasConfidence ? 1 : 0
+	const bottomDividerHeight = hasChecks || hasConfidence ? 1 : 0
 	const headerDividerRow = titleLines + 2 + labelRows.length
-	const bottomDividerRow = bottomDividerHeight === 1 ? headerDividerRow + checksHeight + 1 : -1
-	const headerHeight = titleLines + 3 + labelRows.length + checksHeight + bottomDividerHeight
+	const bottomDividerRow = bottomDividerHeight === 1 ? headerDividerRow + confidenceHeight + checksHeight + 1 : -1
+	const headerHeight = titleLines + 3 + labelRows.length + confidenceHeight + checksHeight + bottomDividerHeight
 	return {
 		titleLines,
 		uniqueChecks,
@@ -546,6 +564,8 @@ const computeDetailHeaderLayout = (pullRequest: PullRequestItem, paneWidth: numb
 		hasChecks,
 		checkRowsCount,
 		checksHeight,
+		hasConfidence,
+		confidenceHeight,
 		bottomDividerHeight,
 		headerDividerRow,
 		bottomDividerRow,
@@ -630,7 +650,7 @@ export const DetailHeader = ({
 }) => {
 	const wrappedTitle = wrapText(pullRequest.title, Math.max(1, paneWidth - 2))
 	const layout = computeDetailHeaderLayout(pullRequest, paneWidth, showChecks)
-	const { hasChecks, checkRowsCount, bottomDividerHeight, labelRows } = layout
+	const { hasChecks, checkRowsCount, hasConfidence, bottomDividerHeight, labelRows } = layout
 	const statsText = diffStatText(pullRequest)
 	const commentsText = commentsStatus === "ready" && comments.length > 0 ? commentCountText(comments.length) : null
 	const opened = formatRelativeDate(pullRequest.createdAt)
@@ -666,6 +686,11 @@ export const DetailHeader = ({
 				</PaddedRow>
 			))}
 			<Divider width={paneWidth} />
+			{hasConfidence && pullRequest.confidence ? (
+				<box height={1} paddingLeft={1} paddingRight={1}>
+					<ConfidenceSection confidence={pullRequest.confidence} />
+				</box>
+			) : null}
 			{hasChecks ? (
 				<box height={checkRowsCount + 1} paddingLeft={1} paddingRight={1}>
 					<ChecksSection checks={pullRequest.checks} contentWidth={contentWidth} />

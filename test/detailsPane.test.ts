@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import type { PullRequestComment, PullRequestItem } from "../src/domain.ts"
 import { bodyPreview, getDetailHeaderHeight, getDetailJunctionRows, getScrollableDetailBodyHeight, truncateConversationPath } from "../src/ui/DetailsPane.tsx"
 
-const pullRequest = (body: string): PullRequestItem => ({
+const pullRequest = (body: string, confidence: PullRequestItem["confidence"] = null): PullRequestItem => ({
 	repository: "owner/repo",
 	author: "kitlangton",
 	headRefOid: "abc123",
@@ -21,6 +21,7 @@ const pullRequest = (body: string): PullRequestItem => ({
 	checkStatus: "none",
 	checkSummary: null,
 	checks: [],
+	confidence,
 	autoMergeEnabled: false,
 	detailLoaded: true,
 	createdAt: new Date("2026-01-01T00:00:00Z"),
@@ -171,5 +172,26 @@ describe("detail pane junction rows", () => {
 
 		expect(getDetailHeaderHeight(pr, 60, true, comments, "ready")).toBe(baseHeaderHeight)
 		expect(getScrollableDetailBodyHeight(pr, 58)).toBe(baseBodyHeight)
+	})
+})
+
+describe("confidence banner in the detail header", () => {
+	test("adds one row to the header height when a score is present", () => {
+		const base = getDetailHeaderHeight(pullRequest("body"), 60, true)
+		const withScore = getDetailHeaderHeight(pullRequest("body", { score: 4, outOf: 5 }), 60, true)
+		expect(withScore).toBe(base + 1)
+	})
+
+	test("does not change the header height when checks are hidden", () => {
+		const base = getDetailHeaderHeight(pullRequest("body"), 60, false)
+		const withScore = getDetailHeaderHeight(pullRequest("body", { score: 4, outOf: 5 }), 60, false)
+		expect(withScore).toBe(base)
+	})
+
+	test("keeps the header divider and pushes the bottom divider down one row", () => {
+		const [headerDivider, bottomDivider] = getDetailJunctionRows({ pullRequest: pullRequest("body", { score: 5, outOf: 5 }), paneWidth: 60, showChecks: true })
+		const [headerDividerBase, bottomDividerBase] = getDetailJunctionRows({ pullRequest: pullRequest("body"), paneWidth: 60, showChecks: true })
+		expect(headerDivider).toBe(headerDividerBase)
+		expect(bottomDivider).toBe(bottomDividerBase! + 1)
 	})
 })

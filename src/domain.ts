@@ -1,4 +1,7 @@
 import { Schema } from "effect"
+import type { ConfidenceScore } from "./confidence.js"
+
+export type { ConfidenceScore } from "./confidence.js"
 
 export type LoadStatus = "loading" | "ready" | "error"
 
@@ -151,6 +154,8 @@ export interface PullRequestItem {
 	readonly checkStatus: CheckRollupStatus
 	readonly checkSummary: string | null
 	readonly checks: readonly CheckItem[]
+	// Greptile review confidence parsed from the PR's comments (null when absent).
+	readonly confidence: ConfidenceScore | null
 	readonly autoMergeEnabled: boolean
 	readonly detailLoaded: boolean
 	readonly createdAt: Date

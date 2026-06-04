@@ -79,6 +79,7 @@ const repositoryPullRequestListResponse = JSON.stringify({
 						headRefName: "cheap-list-query",
 						baseRefName: "main",
 						repository: { nameWithOwner: "owner/repo", defaultBranchRef: { name: "main" } },
+						body: "<h3>Confidence Score: 5/5</h3>",
 					},
 				],
 				pageInfo: { hasNextPage: false, endCursor: null },

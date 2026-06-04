@@ -151,6 +151,7 @@ const baseSummary: RawPullRequestSummaryNode = {
 	headRefOid: "abc",
 	headRefName: "feat/foo",
 	baseRefName: "main",
+	body: "",
 }
 
 describe("parsePullRequestSummary", () => {
@@ -180,6 +181,18 @@ describe("parsePullRequestSummary", () => {
 	test("normalizes the 0001 closed sentinel to null", () => {
 		const pr = parsePullRequestSummary({ ...baseSummary, closedAt: "0001-01-01T00:00:00Z" })
 		expect(pr.closedAt).toBeNull()
+	})
+
+	test("leaves confidence null when the body has no score", () => {
+		expect(parsePullRequestSummary(baseSummary).confidence).toBeNull()
+	})
+
+	test("extracts the Greptile confidence score from the PR body", () => {
+		const pr = parsePullRequestSummary({
+			...baseSummary,
+			body: "Summary of changes.\n<!-- greptile_comment -->\n<h3>Confidence Score: 4/5</h3>\nSafe to merge.",
+		})
+		expect(pr.confidence).toEqual({ score: 4, outOf: 5 })
 	})
 })
 

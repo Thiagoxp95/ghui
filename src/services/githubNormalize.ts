@@ -12,6 +12,7 @@ import {
 	type RepositoryMergeMethods,
 	type ReviewStatus,
 } from "../domain.js"
+import { extractConfidenceScore } from "../confidence.js"
 import { type ItemPage } from "../item.js"
 import {
 	type CommentsResponseSchema,
@@ -169,6 +170,7 @@ export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRe
 		checkStatus: checkInfo.checkStatus,
 		checkSummary: checkInfo.checkSummary,
 		checks: checkInfo.checks,
+		confidence: extractConfidenceScore(item.body),
 		autoMergeEnabled: item.autoMergeRequest !== null,
 		detailLoaded: false,
 		createdAt: new Date(item.createdAt),

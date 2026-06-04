@@ -73,6 +73,9 @@ const RawPullRequestSummaryFields = {
 	headRefOid: Schema.String,
 	headRefName: Schema.String,
 	baseRefName: Schema.String,
+	// The PR description carries the Greptile "Confidence Score" line, so the
+	// summary query fetches it too (used only to derive `confidence`).
+	body: Schema.String,
 } as const
 
 export const RawPullRequestSummaryNodeSchema = Schema.Struct({
@@ -82,7 +85,6 @@ export const RawPullRequestSummaryNodeSchema = Schema.Struct({
 
 export const RawPullRequestNodeSchema = Schema.Struct({
 	...RawPullRequestSummaryFields,
-	body: Schema.String,
 	labels: Schema.Struct({ nodes: Schema.Array(RawLabelSchema) }),
 	additions: Schema.Number,
 	deletions: Schema.Number,
@@ -283,11 +285,12 @@ const SUMMARY_FIELDS_FRAGMENT = `
         headRefOid
         headRefName
         baseRefName
-		repository { nameWithOwner defaultBranchRef { name } }`
+		repository { nameWithOwner defaultBranchRef { name } }
+        body`
 
 // Compose detail from summary — keeps the two in lock-step on field renames.
+// `body` already comes from the summary fragment.
 const DETAIL_FIELDS_FRAGMENT = `${SUMMARY_FIELDS_FRAGMENT}
-		body
 		additions
 		deletions
 		changedFiles

@@ -71,6 +71,9 @@ const buildPullRequest = (index: number, options: Required<MockOptions>): PullRe
 		state: "open",
 		reviewStatus: review,
 		...synthCheckSummary(passed, total),
+		// Cycle 5/5, 4/5, 3/5, 2/5 with the occasional missing score, so the
+		// mock surfaces every confidence colour.
+		confidence: index % 7 === 0 ? null : { score: 5 - (index % 4), outOf: 5 },
 		autoMergeEnabled: index % 11 === 0,
 		detailLoaded: true,
 		createdAt,
