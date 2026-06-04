@@ -5,8 +5,10 @@ export type PullRequestView =
 	| { readonly _tag: "Repository"; readonly repository: string }
 	| { readonly _tag: "Queue"; readonly mode: PullRequestUserQueueMode; readonly repository: string | null }
 
+// Default global startup queue is the "assigned" view (assignee:@me) so the
+// PRs waiting on the user are front-and-center without opening the palette.
 export const initialPullRequestView = (repository: string | null = null): PullRequestView =>
-	repository ? { _tag: "Repository", repository } : { _tag: "Queue", mode: "authored", repository: null }
+	repository ? { _tag: "Repository", repository } : { _tag: "Queue", mode: "assigned", repository: null }
 
 export const viewMode = (view: PullRequestView): PullRequestQueueMode => (view._tag === "Repository" ? "repository" : view.mode)
 
