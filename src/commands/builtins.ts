@@ -3,6 +3,7 @@ import * as Atom from "effect/unstable/reactivity/Atom"
 import { BrowserOpener } from "../services/BrowserOpener.js"
 import { Clipboard } from "../services/Clipboard.js"
 import { GitHubService } from "../services/GitHubService.js"
+import { extractLinearTicketId } from "../linear.js"
 import { saveStoredDiffWhitespaceMode } from "../themeStore.js"
 import { commentsViewActiveAtom } from "../ui/comments/atoms.js"
 import { detailFullViewAtom, detailScrollOffsetAtom } from "../ui/detail/atoms.js"
@@ -459,6 +460,28 @@ export const globalCommands: readonly CommandDefinition[] = [
 			const text = `${pr.repository}#${pr.number} ${pr.title}\n${pr.url}`
 			yield* Clipboard.use((clipboard) => clipboard.copy(text)).pipe(
 				Effect.tap(() => Atom.set(noticeAtom, "Pull request metadata copied")),
+				Effect.catch(flashErrorEffect),
+			)
+		}),
+	}),
+	defineCommand({
+		id: "pull.copy-linear-id",
+		title: "Copy Linear ticket ID",
+		scope: "Pull request",
+		subtitle: selectedPullRequestLabelAtom,
+		shortcut: "shift-c",
+		keywords: ["clipboard", "linear", "ticket", "issue", "branch"],
+		disabledReason: noPullRequestReasonAtom,
+		run: Effect.gen(function* () {
+			const pr = yield* Atom.get(selectedPullRequestAtom)
+			if (!pr) return
+			const ticket = extractLinearTicketId(pr.title)
+			if (!ticket) {
+				yield* Atom.set(noticeAtom, "No Linear ticket ID in title")
+				return
+			}
+			yield* Clipboard.use((clipboard) => clipboard.copy(ticket)).pipe(
+				Effect.tap(() => Atom.set(noticeAtom, `Linear ID ${ticket} copied`)),
 				Effect.catch(flashErrorEffect),
 			)
 		}),

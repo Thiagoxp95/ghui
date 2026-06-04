@@ -25,4 +25,5 @@ export const buildDetailViewCtx = ({ halfPage, activeSurface, scrollDetailFullVi
 	refresh: () => runCommandById("pull.refresh"),
 	openInBrowser: () => runCommandById("pull.open-browser"),
 	copyMetadata: () => runCommandById("pull.copy-metadata"),
+	copyLinearId: () => runCommandById("pull.copy-linear-id"),
 })
