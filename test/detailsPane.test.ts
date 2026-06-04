@@ -79,6 +79,62 @@ describe("bodyPreview markdown tables", () => {
 	})
 })
 
+describe("bodyPreview embedded HTML", () => {
+	const lineText = (line: ReturnType<typeof bodyPreview>[number]) => line.segments.map((segment) => segment.text).join("")
+	const render = (body: string, width = 80, limit = 40) => bodyPreview(body, width, limit).map(lineText).join("\n")
+
+	test("renders <h3> headings as text without raw tags", () => {
+		const text = render("<h3>Confidence Score: 4/5</h3>\nSafe to merge.")
+		expect(text).toContain("Confidence Score: 4/5")
+		expect(text).toContain("Safe to merge.")
+		expect(text).not.toContain("<h3>")
+		expect(text).not.toContain("</h3>")
+	})
+
+	test("hides single-line HTML comments", () => {
+		const text = render("<!-- greptile_comment -->\nReal content")
+		expect(text).toContain("Real content")
+		expect(text).not.toContain("greptile_comment")
+		expect(text).not.toContain("<!--")
+	})
+
+	test("hides multi-line HTML comments", () => {
+		const text = render("intro\n<!-- start\nhidden middle\nend -->\noutro")
+		expect(text).toContain("intro")
+		expect(text).toContain("outro")
+		expect(text).not.toContain("hidden middle")
+		expect(text).not.toContain("<!--")
+		expect(text).not.toContain("-->")
+	})
+
+	test("renders <details>/<summary> as a heading without raw tags", () => {
+		const text = render("<details><summary>Prompt To Fix All With AI</summary>\nFix the following.\n</details>")
+		expect(text).toContain("Prompt To Fix All With AI")
+		expect(text).toContain("Fix the following.")
+		expect(text).not.toContain("<details>")
+		expect(text).not.toContain("<summary>")
+		expect(text).not.toContain("</details>")
+	})
+
+	test("preserves HTML inside fenced code blocks", () => {
+		const text = render("```html\n<h3>kept verbatim</h3>\n```")
+		expect(text).toContain("<h3>kept verbatim</h3>")
+	})
+
+	test("unwraps inline <b> and <code> into rendered text", () => {
+		const text = render("Use <b>bold</b> and <code>ghui</code> here.")
+		expect(text).toContain("bold")
+		expect(text).toContain("ghui")
+		expect(text).not.toContain("<b>")
+		expect(text).not.toContain("<code>")
+	})
+
+	test("leaves unknown angle-bracket prose untouched", () => {
+		const text = render("The condition a < b and c > d still holds.")
+		expect(text).toContain("a < b and c > d")
+	})
+})
+
 const comments: readonly PullRequestComment[] = [
 	{
 		_tag: "comment",

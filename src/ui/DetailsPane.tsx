@@ -211,13 +211,105 @@ const tableRows = (rows: readonly (readonly string[])[], width: number, mode: Ta
 	return output
 }
 
+// --- Embedded HTML normalization -------------------------------------------
+// GitHub renders a useful subset of raw HTML inside Markdown — bots such as
+// Greptile emit <h3>, <details>/<summary>, and HTML comments. ghui's body
+// renderer is Markdown-only, so that HTML otherwise leaks through as literal
+// text. We translate the common tags into the Markdown the renderer already
+// understands (headings, bold, inline code) and drop the rest while keeping
+// their inner text. HTML inside fenced code blocks is left untouched, and
+// unknown tags are preserved so prose like "a < b" is never mangled.
+
+const HTML_HEADING_LINE = /^<h([1-6])\b[^>]*>(.*?)<\/h\1>$/i
+
+const decodeHtmlEntities = (text: string): string =>
+	text
+		.replace(/&lt;/gi, "<")
+		.replace(/&gt;/gi, ">")
+		.replace(/&quot;/gi, '"')
+		.replace(/&#0*39;/g, "'")
+		.replace(/&apos;/gi, "'")
+		.replace(/&nbsp;/gi, " ")
+		.replace(/&amp;/gi, "&")
+
+// Inline-level tags only: turn emphasis/code into Markdown the inline parser
+// renders, drop link/image wrappers (keeping visible text), then decode entities.
+const unwrapInlineHtml = (text: string): string =>
+	decodeHtmlEntities(
+		text
+			.replace(/<br\s*\/?>/gi, " ")
+			.replace(/<\/?(?:strong|b)\b[^>]*>/gi, "**")
+			.replace(/<code\b[^>]*>/gi, "`")
+			.replace(/<\/code>/gi, "`")
+			.replace(/<\/?(?:em|i|sub|sup|kbd|ins|del|mark|u|small)\b[^>]*>/gi, "")
+			.replace(/<a\b[^>]*>/gi, "")
+			.replace(/<\/a>/gi, "")
+			.replace(/<img\b[^>]*\/?>/gi, ""),
+	)
+
+const transformHtmlLine = (line: string): string => {
+	const heading = line.trim().match(HTML_HEADING_LINE)
+	if (heading) return `${"#".repeat(Number(heading[1]))} ${unwrapInlineHtml(heading[2]!.trim())}`
+
+	const withoutBlocks = line
+		// <summary>Title</summary> -> a collapsible-style heading marker
+		.replace(/<summary\b[^>]*>(.*?)<\/summary>/gi, (_match, title: string) => `### ▸ ${title.trim()}`)
+		// structural wrappers: drop the tag, keep the inner text
+		.replace(/<\/?(?:details|p|div|span|ul|ol|section|article|header|footer|figure|figcaption|picture|center|dl|dt|dd)\b[^>]*>/gi, "")
+		.replace(/<li\b[^>]*>/gi, "- ")
+		.replace(/<\/li>/gi, "")
+		// mid-line heading tags (whole-line headings handled above): keep text
+		.replace(/<\/?h[1-6]\b[^>]*>/gi, "")
+
+	return unwrapInlineHtml(withoutBlocks)
+}
+
+const normalizeEmbeddedHtml = (body: string): string => {
+	const lines = body.replace(/\r/g, "").split("\n")
+	const result: string[] = []
+	let inCodeBlock = false
+	let inHtmlComment = false
+
+	for (const rawLine of lines) {
+		if (codeFenceLine(rawLine)) {
+			inCodeBlock = !inCodeBlock
+			result.push(rawLine)
+			continue
+		}
+		if (inCodeBlock) {
+			result.push(rawLine)
+			continue
+		}
+
+		let line = rawLine
+		if (inHtmlComment) {
+			const end = line.indexOf("-->")
+			if (end === -1) continue
+			line = line.slice(end + 3)
+			inHtmlComment = false
+		}
+
+		// Remove fully-closed comments first, then detect a comment left open.
+		line = line.replace(/<!--[\s\S]*?-->/g, "")
+		const openIndex = line.indexOf("<!--")
+		if (openIndex !== -1) {
+			inHtmlComment = true
+			line = line.slice(0, openIndex)
+		}
+
+		result.push(transformHtmlLine(line))
+	}
+
+	return result.join("\n")
+}
+
 export const bodyPreview = (
 	body: string,
 	width: number,
 	limit = DETAIL_BODY_LINES,
 	options: { readonly tableMode?: TableRenderMode; readonly issueReferenceRepository?: string | null } = {},
 ): Array<PreviewLine> => {
-	const sourceLines = body.replace(/\r/g, "").split("\n")
+	const sourceLines = normalizeEmbeddedHtml(body).split("\n")
 	const preview: Array<PreviewLine> = []
 	let inCodeBlock = false
 	const tableMode = options.tableMode ?? "wrap"
