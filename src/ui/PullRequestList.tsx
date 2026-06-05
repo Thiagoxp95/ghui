@@ -2,6 +2,7 @@ import { TextAttributes } from "@opentui/core"
 import type { LoadStatus, PullRequestItem } from "../domain.js"
 import { formatConfidenceScore } from "../confidence.js"
 import { daysOpen } from "../date.js"
+import { avatarColor, avatarInitial } from "./avatar.js"
 import { colors } from "./colors.js"
 import { confidenceColor } from "./confidenceDisplay.js"
 import { SelectableRow, useHoverState } from "./listSelection/SelectableRow.js"
@@ -23,14 +24,17 @@ const GROUP_ICON = "◆"
 
 // Width of the right-aligned confidence cell — " 5/5" plus a leading gap.
 const CONFIDENCE_WIDTH = 4
+// Leftmost assignee "avatar": one initial plus a trailing gap.
+const AVATAR_WIDTH = 2
 
 const getRowLayout = (contentWidth: number, numberWidth: number, ageWidth: number) => {
+	const avatarWidth = AVATAR_WIDTH
 	const reviewWidth = 1
 	const checkWidth = 2
 	const confidenceWidth = CONFIDENCE_WIDTH
-	const fixedWidth = reviewWidth + 1 + numberWidth + 1 + confidenceWidth + checkWidth + ageWidth
+	const fixedWidth = avatarWidth + reviewWidth + 1 + numberWidth + 1 + confidenceWidth + checkWidth + ageWidth
 	const titleWidth = Math.max(8, contentWidth - fixedWidth)
-	return { reviewWidth, checkWidth, confidenceWidth, ageWidth, numberWidth, titleWidth }
+	return { avatarWidth, reviewWidth, checkWidth, confidenceWidth, ageWidth, numberWidth, titleWidth }
 }
 
 const groupNumberWidth = (pullRequests: readonly PullRequestItem[]) => {
@@ -130,10 +134,11 @@ const PullRequestRow = ({
 }) => {
 	const ageText = `${daysOpen(pullRequest.updatedAt)}d`
 	const title = pullRequest.title.trim()
-	const { reviewWidth, checkWidth, confidenceWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
-	const rowWidth = reviewWidth + 1 + numberWidth + 1 + titleWidth + confidenceWidth + checkWidth + ageWidth
+	const { avatarWidth, reviewWidth, checkWidth, confidenceWidth, ageWidth, numberWidth, titleWidth } = getRowLayout(contentWidth, numWidth, ageColWidth)
+	const rowWidth = avatarWidth + reviewWidth + 1 + numberWidth + 1 + titleWidth + confidenceWidth + checkWidth + ageWidth
 	const fillerWidth = Math.max(0, contentWidth - rowWidth)
-	const metaIndentWidth = reviewWidth + 1
+	const metaIndentWidth = avatarWidth + reviewWidth + 1
+	const assignee = pullRequest.assignees[0] ?? null
 	const metaWidth = Math.max(8, contentWidth - metaIndentWidth)
 	const branchText =
 		pullRequest.headRefName === pullRequest.baseRefName
@@ -150,6 +155,13 @@ const PullRequestRow = ({
 			{(rowBg) => (
 				<>
 					<TextLine width={contentWidth} fg={display.rowFg} bg={rowBg}>
+						{assignee ? (
+							<span fg={avatarColor(assignee)} attributes={TextAttributes.BOLD}>
+								{fitCell(avatarInitial(assignee), avatarWidth)}
+							</span>
+						) : (
+							<span>{" ".repeat(avatarWidth)}</span>
+						)}
 						<span fg={display.indicatorFg}>{fitCell(reviewIcon(pullRequest), reviewWidth)}</span>
 						<span> </span>
 						<span fg={display.numberFg}>

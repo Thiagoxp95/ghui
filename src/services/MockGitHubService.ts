@@ -64,6 +64,8 @@ const buildPullRequest = (index: number, options: Required<MockOptions>): PullRe
 		number,
 		title: mockPullRequestTitle(index),
 		body: mockBody("pull-request", index),
+		// Mix of unassigned, assigned-to-me, and assigned-to-others.
+		assignees: index % 3 === 0 ? [] : [index % 4 === 0 ? options.username : mockAuthor(index)],
 		labels: mockLabels(index),
 		additions: 10 + index,
 		deletions: 5 + (index % 11),
@@ -374,6 +376,7 @@ export const MockGitHubService = {
 				deleteReviewComment: () => Effect.void,
 				submitPullRequestReview: () => Effect.void,
 				toggleDraftStatus: () => Effect.void,
+				assignPullRequestToViewer: () => Effect.void,
 				listRepoLabels: (repository) => Effect.succeed(labelsForRepository(repository)),
 				addPullRequestLabel: () => Effect.void,
 				removePullRequestLabel: () => Effect.void,

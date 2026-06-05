@@ -74,6 +74,7 @@ export const listNavKeymap = List(
 	{ id: "list.toggle-draft", title: "Toggle draft", keys: ["s", "shift+s"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.toggle-draft") },
 	{ id: "list.copy", title: "Copy metadata", keys: ["y"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.copy-metadata") },
 	{ id: "list.copy-linear-id", title: "Copy Linear ID", keys: ["shift+c"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.copy-linear-id") },
+	{ id: "list.assign-self", title: "Assign to me", keys: ["shift+a"], when: pullRequestsActive, run: (s) => s.runCommandById("pull.assign-self") },
 	{ id: "list.issue-copy", title: "Copy metadata", keys: ["y"], when: issuesActive, run: (s) => s.runCommandById("issue.copy-metadata") },
 	{ id: "list.detail.open", title: "Open selected", keys: ["return"], enabled: itemSelected, run: (s) => s.openSelection() },
 

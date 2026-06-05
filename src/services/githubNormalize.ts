@@ -161,6 +161,7 @@ export const parsePullRequestSummary = (item: RawPullRequestSummaryNode): PullRe
 		number: item.number,
 		title: item.title,
 		body: "",
+		assignees: item.assignees.nodes.map((assignee) => assignee.login),
 		labels: [],
 		additions: 0,
 		deletions: 0,

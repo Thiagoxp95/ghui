@@ -152,6 +152,7 @@ const baseSummary: RawPullRequestSummaryNode = {
 	headRefName: "feat/foo",
 	baseRefName: "main",
 	body: "",
+	assignees: { nodes: [] },
 }
 
 describe("parsePullRequestSummary", () => {
@@ -185,6 +186,11 @@ describe("parsePullRequestSummary", () => {
 
 	test("leaves confidence null when the body has no score", () => {
 		expect(parsePullRequestSummary(baseSummary).confidence).toBeNull()
+	})
+
+	test("maps assignee logins", () => {
+		expect(parsePullRequestSummary(baseSummary).assignees).toEqual([])
+		expect(parsePullRequestSummary({ ...baseSummary, assignees: { nodes: [{ login: "thiago" }, { login: "kit" }] } }).assignees).toEqual(["thiago", "kit"])
 	})
 
 	test("extracts the Greptile confidence score from the PR body", () => {

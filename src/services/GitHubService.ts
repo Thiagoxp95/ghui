@@ -101,6 +101,7 @@ export class GitHubService extends Context.Service<
 		readonly deleteReviewComment: (repository: string, commentId: string) => Effect.Effect<void, CommandError>
 		readonly submitPullRequestReview: (input: SubmitPullRequestReviewInput) => Effect.Effect<void, CommandError>
 		readonly toggleDraftStatus: (repository: string, number: number, isDraft: boolean) => Effect.Effect<void, CommandError>
+		readonly assignPullRequestToViewer: (repository: string, number: number) => Effect.Effect<void, CommandError>
 		readonly listRepoLabels: (repository: string) => Effect.Effect<readonly { readonly name: string; readonly color: string | null }[], GitHubError>
 		readonly addPullRequestLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
 		readonly removePullRequestLabel: (repository: string, number: number, label: string) => Effect.Effect<void, CommandError>
@@ -183,13 +184,53 @@ export class GitHubService extends Context.Service<
 				return itemPage(connection, parsePullRequestSummary)
 			})
 
+			// Run a PR search for a raw qualifier string (not a mode), so we can
+			// issue queries the `ItemListMode` enum doesn't express (e.g. no:assignee).
+			const searchPullRequestsByQualifier = (label: string, searchQuery: string, pageSize: number) =>
+				Effect.gen(function* () {
+					const args = ["api", "graphql", "-f", `query=${pullRequestSummarySearchQuery}`, "-F", `searchQuery=${searchQuery}`, "-F", `first=${pageSize}`]
+					const response = yield* ghJson(label, SearchResponseSchema(RawPullRequestSummaryNodeSchema), args)
+					return itemPage(response.data.search, parsePullRequestSummary).items
+				})
+
+			// The global "assigned" queue is a union: PRs assigned to me, plus my own
+			// PRs that still have no assignee. GitHub search can't OR these, so fetch
+			// both and merge. Single page each — the personal queue is small.
+			const listAssignedInboxPage = Effect.fn("GitHubService.listAssignedInboxPage")(function* (pageSize: number) {
+				const assignedQuery = searchQualifier({ kind: "pullRequest", mode: "assigned", repository: null, cursor: null, pageSize })
+				const authoredUnassignedQuery = searchQualifier({ kind: "pullRequest", mode: "authored", repository: null, cursor: null, pageSize }).replace(
+					"author:@me",
+					"author:@me no:assignee",
+				)
+				const [assigned, authoredUnassigned] = yield* Effect.all(
+					[
+						searchPullRequestsByQualifier("listAssignedInboxAssigned", assignedQuery, pageSize),
+						searchPullRequestsByQualifier("listAssignedInboxAuthored", authoredUnassignedQuery, pageSize),
+					],
+					{ concurrency: 2 },
+				)
+				const seen = new Set<string>()
+				const items: PullRequestItem[] = []
+				for (const pullRequest of [...assigned, ...authoredUnassigned]) {
+					if (seen.has(pullRequest.url)) continue
+					seen.add(pullRequest.url)
+					items.push(pullRequest)
+				}
+				items.sort((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime())
+				return { items, endCursor: null, hasNextPage: false } satisfies ItemPage<PullRequestItem>
+			})
+
 			// One page-fetcher per kind, accepting the unified `ItemListInput`.
 			// Mode "all" with a repository uses GitHub's repository connection (faster
-			// and authoritative ordering); everything else uses the search endpoint.
+			// and authoritative ordering); the global assigned queue is a merged union
+			// (see above); everything else uses the search endpoint.
 			const listPullRequestPage = Effect.fn("GitHubService.listPullRequestPage")(function* (input: ItemListInput<"pullRequest">) {
 				const pageSize = Math.max(1, Math.min(100, input.pageSize))
 				if (input.mode === "all" && input.repository !== null) {
 					return yield* listRepositoryPullRequestPage({ repository: input.repository, cursor: input.cursor, pageSize })
+				}
+				if (input.mode === "assigned" && input.repository === null) {
+					return yield* listAssignedInboxPage(pageSize)
 				}
 				return yield* listPullRequestSearchPage({ ...input, pageSize })
 			})
@@ -436,6 +477,9 @@ export class GitHubService extends Context.Service<
 			const toggleDraftStatus = (repository: string, number: number, isDraft: boolean) =>
 				ghVoid("toggleDraftStatus", ["pr", "ready", String(number), "--repo", repository, ...(isDraft ? [] : ["--undo"])])
 
+			const assignPullRequestToViewer = (repository: string, number: number) =>
+				ghVoid("assignPullRequestToViewer", ["pr", "edit", String(number), "--repo", repository, "--add-assignee", "@me"])
+
 			const listRepoLabels = (repository: string) =>
 				ghJson("listRepoLabels", RepoLabelsResponseSchema, ["label", "list", "--repo", repository, "--json", "name,color", "--limit", "100"]).pipe(
 					Effect.map((labels) => labels.map((label) => ({ name: label.name, color: `#${label.color}` }))),
@@ -479,6 +523,7 @@ export class GitHubService extends Context.Service<
 				deleteReviewComment,
 				submitPullRequestReview,
 				toggleDraftStatus,
+				assignPullRequestToViewer,
 				listRepoLabels,
 				addPullRequestLabel,
 				removePullRequestLabel,

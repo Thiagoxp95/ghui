@@ -487,6 +487,16 @@ export const globalCommands: readonly CommandDefinition[] = [
 		}),
 	}),
 	defineCommand({
+		id: "pull.assign-self",
+		title: "Assign to me",
+		scope: "Pull request",
+		subtitle: selectedPullRequestLabelAtom,
+		shortcut: "shift-a",
+		keywords: ["assignee", "self", "take", "claim", "me"],
+		disabledReason: noPullRequestReasonAtom,
+		run: Effect.sync(() => invokeHandoff("assignSelf")),
+	}),
+	defineCommand({
 		id: "issue.copy-metadata",
 		title: "Copy issue metadata",
 		scope: "Comments",

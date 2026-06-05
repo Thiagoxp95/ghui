@@ -82,6 +82,7 @@ import {
 	selectedPullRequestAtom,
 	selectedRepositoryAtom,
 	toggleDraftAtom,
+	assignPullRequestAtom,
 	usernameAtom,
 	visibleGroupsAtom,
 	visiblePullRequestsAtom,
@@ -385,6 +386,7 @@ export const App = ({ systemThemeGeneration = 0 }: AppProps) => {
 	const addIssueLabel = useAtomSet(addIssueLabelAtom, { mode: "promise" })
 	const removeIssueLabel = useAtomSet(removeIssueLabelAtom, { mode: "promise" })
 	const toggleDraftStatus = useAtomSet(toggleDraftAtom, { mode: "promise" })
+	const assignPullRequest = useAtomSet(assignPullRequestAtom, { mode: "promise" })
 	const listPullRequestReviewComments = useAtomSet(listPullRequestReviewCommentsAtom, { mode: "promise" })
 	const listPullRequestComments = useAtomSet(listPullRequestCommentsAtom, { mode: "promise" })
 	const listIssueComments = useAtomSet(listIssueCommentsAtom, { mode: "promise" })
@@ -1821,6 +1823,25 @@ export const App = ({ systemThemeGeneration = 0 }: AppProps) => {
 	useEffect(() => registerHandoff("viewReview", () => switchViewTo({ _tag: "Queue", mode: "review", repository: selectedRepository })), [selectedRepository, switchViewTo])
 	useEffect(() => registerHandoff("viewAssigned", () => switchViewTo({ _tag: "Queue", mode: "assigned", repository: selectedRepository })), [selectedRepository, switchViewTo])
 	useEffect(() => registerHandoff("viewMentioned", () => switchViewTo({ _tag: "Queue", mode: "mentioned", repository: selectedRepository })), [selectedRepository, switchViewTo])
+	useEffect(
+		() =>
+			registerHandoff("assignSelf", () => {
+				const pr = selectedPullRequest
+				if (!pr || !username) return
+				if (pr.assignees.includes(username)) {
+					flashNotice(`#${pr.number} already assigned to you`)
+					return
+				}
+				const { url, repository, number } = pr
+				updatePullRequest(url, (current) => ({ ...current, assignees: [...current.assignees, username] }))
+				flashNotice(`Assigned #${number} to you`)
+				void assignPullRequest({ repository, number }).catch((error) => {
+					updatePullRequest(url, (current) => ({ ...current, assignees: current.assignees.filter((login) => login !== username) }))
+					flashNotice(errorMessage(error))
+				})
+			}),
+		[selectedPullRequest, username, assignPullRequest, updatePullRequest, flashNotice],
+	)
 
 	// Snapshot per-render computed values into commandRuntimeAtom so command
 	// derivation atoms (selectedDiffLineReasonAtom, etc.) can read them.

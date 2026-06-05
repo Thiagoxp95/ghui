@@ -80,6 +80,7 @@ const repositoryPullRequestListResponse = JSON.stringify({
 						baseRefName: "main",
 						repository: { nameWithOwner: "owner/repo", defaultBranchRef: { name: "main" } },
 						body: "<h3>Confidence Score: 5/5</h3>",
+						assignees: { nodes: [{ login: "kit" }] },
 					},
 				],
 				pageInfo: { hasNextPage: false, endCursor: null },
@@ -103,6 +104,60 @@ describe("GitHubService list queries", () => {
 		expect(queryArg).not.toContain("statusCheckRollup")
 		expect(queryArg).not.toContain("contexts(first: 100)")
 		expect(recorder[0]!.args).toContain("first=1")
+	})
+
+	test("global assigned queue merges assigned + my unassigned PRs", async () => {
+		const prNode = (number: number, assignees: readonly string[]) => ({
+			number,
+			title: `PR ${number}`,
+			isDraft: false,
+			reviewDecision: null,
+			autoMergeRequest: null,
+			state: "OPEN",
+			merged: false,
+			createdAt: "2026-01-01T00:00:00Z",
+			updatedAt: `2026-01-0${number}T00:00:00Z`,
+			closedAt: null,
+			url: `https://github.com/owner/repo/pull/${number}`,
+			author: { login: "kit" },
+			headRefOid: "abc",
+			headRefName: "branch",
+			baseRefName: "main",
+			repository: { nameWithOwner: "owner/repo", defaultBranchRef: { name: "main" } },
+			body: "",
+			assignees: { nodes: assignees.map((login) => ({ login })) },
+		})
+		const searchResponse = (nodes: readonly object[]) => JSON.stringify({ data: { search: { nodes, pageInfo: { hasNextPage: false, endCursor: null } } } })
+		const recorder: RecordedCall[] = []
+		const runner = Layer.succeed(
+			CommandRunner,
+			CommandRunner.of({
+				run: (command, args) => {
+					recorder.push({ command, args: [...args] })
+					return Effect.succeed({ stdout: "", stderr: "", exitCode: 0 } satisfies CommandResult)
+				},
+				runSchema: <S extends Schema.Top>(schema: S, command: string, args: readonly string[]) => {
+					recorder.push({ command, args: [...args] })
+					const searchQuery = args.find((arg) => arg.startsWith("searchQuery=")) ?? ""
+					const nodes = searchQuery.includes("no:assignee") ? [prNode(2, [])] : [prNode(1, ["kit"])]
+					return Effect.try({ try: () => JSON.parse(searchResponse(nodes)) as unknown, catch: (cause) => cause }).pipe(
+						Effect.flatMap((value) => Schema.decodeUnknownEffect(schema)(value)),
+					) as Effect.Effect<S["Type"], never, S["DecodingServices"]>
+				},
+			}),
+		)
+		const page = await runWith(
+			GitHubService.use((github) => github.listPullRequestPage({ kind: "pullRequest", mode: "assigned", repository: null, cursor: null, pageSize: 30 })),
+			GitHubService.layerNoDeps.pipe(Layer.provide(runner)),
+		)
+
+		expect(page.items.map((pr) => pr.number).sort()).toEqual([1, 2])
+		expect(page.hasNextPage).toBe(false)
+		expect(page.items.find((pr) => pr.number === 1)!.assignees).toEqual(["kit"])
+		expect(page.items.find((pr) => pr.number === 2)!.assignees).toEqual([])
+		const queries = recorder.map((call) => call.args.find((arg) => arg.startsWith("searchQuery=")) ?? "")
+		expect(queries.some((query) => query.includes("assignee:@me") && !query.includes("no:assignee"))).toBe(true)
+		expect(queries.some((query) => query.includes("author:@me") && query.includes("no:assignee"))).toBe(true)
 	})
 
 	test("classifies GitHub rate limit errors", () => {

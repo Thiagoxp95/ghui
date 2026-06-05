@@ -12,6 +12,7 @@ const pullRequest = (body: string, confidence: PullRequestItem["confidence"] = n
 	number: 1,
 	title: "Title",
 	body,
+	assignees: [],
 	labels: [],
 	additions: 1,
 	deletions: 1,

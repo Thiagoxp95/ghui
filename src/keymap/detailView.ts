@@ -14,6 +14,7 @@ export interface DetailViewCtx extends Scrollable {
 	readonly openInBrowser: () => void
 	readonly copyMetadata: () => void
 	readonly copyLinearId: () => void
+	readonly assignToMe: () => void
 }
 
 const Detail = context<DetailViewCtx>()
@@ -33,4 +34,5 @@ export const detailViewKeymap = Detail(
 	{ id: "detail.open-browser", title: "Open in browser", keys: ["o"], run: (s) => s.openInBrowser() },
 	{ id: "detail.copy", title: "Copy metadata", keys: ["y"], run: (s) => s.copyMetadata() },
 	{ id: "detail.copy-linear-id", title: "Copy Linear ID", keys: ["shift+c"], run: (s) => s.copyLinearId() },
+	{ id: "detail.assign-self", title: "Assign to me", keys: ["shift+a"], run: (s) => s.assignToMe() },
 )

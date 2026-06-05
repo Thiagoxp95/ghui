@@ -145,6 +145,8 @@ export interface PullRequestItem {
 	readonly number: number
 	readonly title: string
 	readonly body: string
+	// GitHub login of each assignee (empty when unassigned).
+	readonly assignees: readonly string[]
 	readonly labels: readonly PullRequestLabel[]
 	readonly additions: number
 	readonly deletions: number

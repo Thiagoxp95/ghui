@@ -42,6 +42,7 @@ type Handoff =
 	| "viewReview"
 	| "viewAssigned"
 	| "viewMentioned"
+	| "assignSelf"
 
 const slots: Partial<Record<Handoff, () => void>> = {}
 
